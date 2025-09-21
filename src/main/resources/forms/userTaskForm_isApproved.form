@@ -1,0 +1,63 @@
+{
+  "components": [
+    {
+      "text": "## Transaction Context",
+      "type": "text",
+      "id": "Field_context_header"
+    },
+    {
+      "label": "Credit Card ID",
+      "type": "textfield",
+      "id": "Field_ccId",
+      "key": "ccId",
+      "disabled": true
+    },
+    {
+      "label": "Amount",
+      "type": "number",
+      "id": "Field_amount",
+      "key": "amount",
+      "disabled": true
+    },
+    {
+      "label": "Debit Card Number",
+      "type": "textfield",
+      "id": "Field_cardNumber",
+      "key": "cardNumber",
+      "disabled": true
+    },
+    {
+      "text": "## Approval Decision",
+      "type": "text",
+      "id": "Field_decision_header"
+    },
+    {
+      "label": "Decision for Suspect Transaction",
+      "type": "radio",
+      "id": "Field_isApproved",
+      "key": "isApproved",
+      "values": [
+        {
+          "label": "Approve Transaction",
+          "value": true
+        },
+        {
+          "label": "Reject Transaction",
+          "value": false
+        }
+      ],
+      "validate": {
+        "required": true
+      }
+    }
+  ],
+  "type": "default",
+  "id": "userTaskForm_isApproved",
+  "executionPlatform": "Camunda Cloud",
+  "executionPlatformVersion": "8.6.0",
+  "exporter": {
+    "name": "Camunda Modeler",
+    "version": "5.25.0"
+  },
+  "schemaVersion": 16
+}

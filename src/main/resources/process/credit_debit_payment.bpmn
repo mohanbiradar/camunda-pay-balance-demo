@@ -1,0 +1,330 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:zeebe="http://camunda.org/schema/zeebe/1.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:bioc="http://bpmn.io/schema/bpmn/biocolor/1.0" xmlns:color="http://www.omg.org/spec/BPMN/non-normative/color/1.0" id="Definitions_1" targetNamespace="http://bpmn.io/schema/bpmn" exporter="Camunda Modeler" exporterVersion="5.36.1">
+  <bpmn:process id="CreditCardPaymentProcess" name="Debit Card Payment for CC Balance" isExecutable="true">
+    <bpmn:startEvent id="StartEvent_1" name="Payment Requested">
+      <bpmn:outgoing>Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:sequenceFlow id="Flow_1" sourceRef="StartEvent_1" targetRef="Activity_Validate" />
+    <bpmn:serviceTask id="Activity_Validate" name="Validate Payment Details">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="validate-payment" />
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_1</bpmn:incoming>
+      <bpmn:outgoing>Flow_2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="Flow_2" sourceRef="Activity_Validate" targetRef="Gateway_DataValid" />
+    <bpmn:exclusiveGateway id="Gateway_DataValid" name="Is Data Valid?">
+      <bpmn:incoming>Flow_2</bpmn:incoming>
+      <bpmn:outgoing>Flow_3_Valid</bpmn:outgoing>
+      <bpmn:outgoing>Flow_4_Invalid</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:sequenceFlow id="Flow_4_Invalid" name="No" sourceRef="Gateway_DataValid" targetRef="Activity_NotifyError">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">=not(isValid)</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:serviceTask id="Activity_NotifyError" name="Notify User of Error">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="notify-user-error" />
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_4_Invalid</bpmn:incoming>
+      <bpmn:outgoing>Flow_End_Failed</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="EndEvent_Failed" name="Payment Failed">
+      <bpmn:incoming>Flow_End_Failed</bpmn:incoming>
+      <bpmn:incoming>Flow_13_Rejected</bpmn:incoming>
+      <bpmn:incoming>Flow_End_Failed_2</bpmn:incoming>
+      <bpmn:incoming>Flow_17</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_End_Failed" sourceRef="Activity_NotifyError" targetRef="EndEvent_Failed" />
+    <bpmn:sequenceFlow id="Flow_3_Valid" name="Yes" sourceRef="Gateway_DataValid" targetRef="Activity_FraudCheck">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">=isValid</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:serviceTask id="Activity_FraudCheck" name="Perform Anti-Fraud Check">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="anti-fraud-check" />
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_3_Valid</bpmn:incoming>
+      <bpmn:outgoing>Flow_5</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="Flow_5" sourceRef="Activity_FraudCheck" targetRef="Gateway_Suspect" />
+    <bpmn:exclusiveGateway id="Gateway_Suspect" name="Is Transaction Suspect?">
+      <bpmn:incoming>Flow_5</bpmn:incoming>
+      <bpmn:outgoing>Flow_6_Suspect</bpmn:outgoing>
+      <bpmn:outgoing>Flow_7_Clean</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:sequenceFlow id="Flow_6_Suspect" name="Yes" sourceRef="Gateway_Suspect" targetRef="Activity_ManualReview">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">=isSuspect</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:userTask id="Activity_ManualReview" name="Manual Review Transaction">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="io.camunda.zeebe:userTask" />
+        <zeebe:formDefinition formId="userTaskForm_isApproved" />
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_6_Suspect</bpmn:incoming>
+      <bpmn:outgoing>Flow_8</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:sequenceFlow id="Flow_8" sourceRef="Activity_ManualReview" targetRef="Gateway_ReviewOutcome" />
+    <bpmn:exclusiveGateway id="Gateway_ReviewOutcome" name="Review Approved?">
+      <bpmn:incoming>Flow_8</bpmn:incoming>
+      <bpmn:outgoing>Flow_9_Approved</bpmn:outgoing>
+      <bpmn:outgoing>Flow_10_Rejected</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:sequenceFlow id="Flow_10_Rejected" name="No" sourceRef="Gateway_ReviewOutcome" targetRef="Activity_NotifyRejected">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">=isApproved = false</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:serviceTask id="Activity_NotifyRejected" name="Notify User of Rejection">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="notify-user-rejected" />
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_10_Rejected</bpmn:incoming>
+      <bpmn:outgoing>Flow_13_Rejected</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="Flow_13_Rejected" sourceRef="Activity_NotifyRejected" targetRef="EndEvent_Failed" />
+    <bpmn:sequenceFlow id="Flow_7_Clean" name="No" sourceRef="Gateway_Suspect" targetRef="Activity_ProcessPayment">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">=not(isSuspect)</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_9_Approved" name="Yes" sourceRef="Gateway_ReviewOutcome" targetRef="Activity_ProcessPayment">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">=isApproved = true</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:serviceTask id="Activity_ProcessPayment" name="Process Payment via Gateway">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="process-payment" />
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_7_Clean</bpmn:incoming>
+      <bpmn:incoming>Flow_9_Approved</bpmn:incoming>
+      <bpmn:outgoing>Flow_14</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:boundaryEvent id="Event_PaymentError" attachedToRef="Activity_ProcessPayment">
+      <bpmn:outgoing>Flow_12_HandleError</bpmn:outgoing>
+      <bpmn:errorEventDefinition id="ErrorEventDefinition_1" errorRef="Error_PaymentGateway" />
+    </bpmn:boundaryEvent>
+    <bpmn:sequenceFlow id="Flow_14" sourceRef="Activity_ProcessPayment" targetRef="Gateway_PaymentOutcome" />
+    <bpmn:exclusiveGateway id="Gateway_PaymentOutcome" name="Payment Successful?">
+      <bpmn:incoming>Flow_14</bpmn:incoming>
+      <bpmn:outgoing>Flow_15_Success</bpmn:outgoing>
+      <bpmn:outgoing>Flow_11_PaymentFailed</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:sequenceFlow id="Flow_12_HandleError" sourceRef="Event_PaymentError" targetRef="Activity_NotifySupport" />
+    <bpmn:serviceTask id="Activity_NotifySupport" name="Notify Support of Gateway Error">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="notify-support" />
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_12_HandleError</bpmn:incoming>
+      <bpmn:outgoing>Flow_End_Failed_2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="Flow_End_Failed_2" sourceRef="Activity_NotifySupport" targetRef="EndEvent_Failed" />
+    <bpmn:sequenceFlow id="Flow_11_PaymentFailed" name="No" sourceRef="Gateway_PaymentOutcome" targetRef="Activity_NotifyUserGatewayFailure">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">=not(isPaymentSuccessful)</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:serviceTask id="Activity_NotifyUserGatewayFailure" name="Notify User of Gateway Failure">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="notify-user-gateway-failure" />
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_11_PaymentFailed</bpmn:incoming>
+      <bpmn:outgoing>Flow_17</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="Flow_17" sourceRef="Activity_NotifyUserGatewayFailure" targetRef="EndEvent_Failed" />
+    <bpmn:sequenceFlow id="Flow_15_Success" name="Yes" sourceRef="Gateway_PaymentOutcome" targetRef="Activity_UpdateBalance">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">=isPaymentSuccessful</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:serviceTask id="Activity_UpdateBalance" name="Update Credit Card Balance">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="update-balance" />
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_15_Success</bpmn:incoming>
+      <bpmn:outgoing>Flow_16</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="EndEvent_Complete" name="Payment Complete">
+      <bpmn:incoming>Flow_16</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_16" sourceRef="Activity_UpdateBalance" targetRef="EndEvent_Complete" />
+  </bpmn:process>
+  <bpmn:error id="Error_PaymentGateway" name="PaymentGatewayError" errorCode="GATEWAY_ERROR" />
+  <bpmndi:BPMNDiagram id="BPMNDiagram_1">
+    <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="CreditCardPaymentProcess">
+      <bpmndi:BPMNShape id="StartEvent_1_di" bpmnElement="StartEvent_1" bioc:stroke="#0d4372" bioc:fill="#bbdefb" color:background-color="#bbdefb" color:border-color="#0d4372">
+        <dc:Bounds x="179" y="469" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="171" y="512" width="54" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_Validate_di" bpmnElement="Activity_Validate" bioc:stroke="#6b3c00" bioc:fill="#ffe0b2" color:background-color="#ffe0b2" color:border-color="#6b3c00">
+        <dc:Bounds x="270" y="447" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_DataValid_di" bpmnElement="Gateway_DataValid" isMarkerVisible="true">
+        <dc:Bounds x="425" y="462" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="416" y="522" width="68" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_NotifyError_di" bpmnElement="Activity_NotifyError" bioc:stroke="#831311" bioc:fill="#ffcdd2" color:background-color="#ffcdd2" color:border-color="#831311">
+        <dc:Bounds x="530" y="270" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="EndEvent_Failed_di" bpmnElement="EndEvent_Failed" bioc:stroke="#831311" bioc:fill="#ffcdd2" color:background-color="#ffcdd2" color:border-color="#831311">
+        <dc:Bounds x="1152" y="102" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1062" y="143" width="77" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_FraudCheck_di" bpmnElement="Activity_FraudCheck" bioc:stroke="#6b3c00" bioc:fill="#ffe0b2" color:background-color="#ffe0b2" color:border-color="#6b3c00">
+        <dc:Bounds x="530" y="447" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_Suspect_di" bpmnElement="Gateway_Suspect" isMarkerVisible="true">
+        <dc:Bounds x="685" y="462" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="676" y="433" width="69" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_ManualReview_di" bpmnElement="Activity_ManualReview" bioc:stroke="#0d4372" bioc:fill="#bbdefb" color:background-color="#bbdefb" color:border-color="#0d4372">
+        <dc:Bounds x="790" y="560" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_ReviewOutcome_di" bpmnElement="Gateway_ReviewOutcome" isMarkerVisible="true">
+        <dc:Bounds x="945" y="575" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="943" y="634.5" width="53" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_NotifyRejected_di" bpmnElement="Activity_NotifyRejected" bioc:stroke="#831311" bioc:fill="#ffcdd2" color:background-color="#ffcdd2" color:border-color="#831311">
+        <dc:Bounds x="920" y="230" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_ProcessPayment_di" bpmnElement="Activity_ProcessPayment" bioc:stroke="#6b3c00" bioc:fill="#ffe0b2" color:background-color="#ffe0b2" color:border-color="#6b3c00">
+        <dc:Bounds x="1050" y="447" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_PaymentOutcome_di" bpmnElement="Gateway_PaymentOutcome" isMarkerVisible="true">
+        <dc:Bounds x="1205" y="462" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1200" y="521.5" width="60" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_NotifySupport_di" bpmnElement="Activity_NotifySupport" bioc:stroke="#831311" bioc:fill="#ffcdd2" color:background-color="#ffcdd2" color:border-color="#831311">
+        <dc:Bounds x="1087" y="630" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_NotifyUserGatewayFailure_di" bpmnElement="Activity_NotifyUserGatewayFailure" bioc:stroke="#831311" bioc:fill="#ffcdd2" color:background-color="#ffcdd2" color:border-color="#831311">
+        <dc:Bounds x="1490" y="340" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_UpdateBalance_di" bpmnElement="Activity_UpdateBalance" bioc:stroke="#205022" bioc:fill="#c8e6c9" color:background-color="#c8e6c9" color:border-color="#205022">
+        <dc:Bounds x="1350" y="447" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="EndEvent_Complete_di" bpmnElement="EndEvent_Complete" bioc:stroke="#205022" bioc:fill="#c8e6c9" color:background-color="#c8e6c9" color:border-color="#205022">
+        <dc:Bounds x="1512" y="469" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1506" y="512" width="48" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_PaymentError_di" bpmnElement="Event_PaymentError" bioc:stroke="#5b176d" bioc:fill="#e1bee7" color:background-color="#e1bee7" color:border-color="#5b176d">
+        <dc:Bounds x="1132" y="509" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
+        <di:waypoint x="215" y="487" />
+        <di:waypoint x="270" y="487" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
+        <di:waypoint x="370" y="487" />
+        <di:waypoint x="425" y="487" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_4_Invalid_di" bpmnElement="Flow_4_Invalid" bioc:stroke="#831311" color:border-color="#831311">
+        <di:waypoint x="450" y="462" />
+        <di:waypoint x="450" y="310" />
+        <di:waypoint x="530" y="310" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="461" y="394" width="15" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_End_Failed_di" bpmnElement="Flow_End_Failed" bioc:stroke="#831311" color:border-color="#831311">
+        <di:waypoint x="630" y="310" />
+        <di:waypoint x="801" y="310" />
+        <di:waypoint x="801" y="80" />
+        <di:waypoint x="1170" y="80" />
+        <di:waypoint x="1170" y="102" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_3_Valid_di" bpmnElement="Flow_3_Valid">
+        <di:waypoint x="475" y="487" />
+        <di:waypoint x="530" y="487" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="487" y="469" width="18" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
+        <di:waypoint x="630" y="487" />
+        <di:waypoint x="685" y="487" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_6_Suspect_di" bpmnElement="Flow_6_Suspect" bioc:stroke="#205022" color:border-color="#205022">
+        <di:waypoint x="710" y="512" />
+        <di:waypoint x="710" y="600" />
+        <di:waypoint x="790" y="600" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="716" y="557" width="18" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_8_di" bpmnElement="Flow_8">
+        <di:waypoint x="890" y="600" />
+        <di:waypoint x="945" y="600" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_10_Rejected_di" bpmnElement="Flow_10_Rejected" bioc:stroke="#831311" color:border-color="#831311">
+        <di:waypoint x="970" y="575" />
+        <di:waypoint x="970" y="310" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="944" y="441" width="15" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_13_Rejected_di" bpmnElement="Flow_13_Rejected">
+        <di:waypoint x="970" y="230" />
+        <di:waypoint x="970" y="120" />
+        <di:waypoint x="1152" y="120" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_7_Clean_di" bpmnElement="Flow_7_Clean" bioc:stroke="#831311" color:border-color="#831311">
+        <di:waypoint x="735" y="487" />
+        <di:waypoint x="1050" y="487" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="748" y="469" width="15" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_9_Approved_di" bpmnElement="Flow_9_Approved">
+        <di:waypoint x="995" y="600" />
+        <di:waypoint x="1100" y="600" />
+        <di:waypoint x="1100" y="527" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1006" y="582" width="18" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_14_di" bpmnElement="Flow_14" bioc:stroke="#205022" color:border-color="#205022">
+        <di:waypoint x="1150" y="487" />
+        <di:waypoint x="1205" y="487" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_12_HandleError_di" bpmnElement="Flow_12_HandleError">
+        <di:waypoint x="1150" y="545" />
+        <di:waypoint x="1150" y="630" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_End_Failed_2_di" bpmnElement="Flow_End_Failed_2">
+        <di:waypoint x="1187" y="670" />
+        <di:waypoint x="1270" y="670" />
+        <di:waypoint x="1270" y="250" />
+        <di:waypoint x="1170" y="250" />
+        <di:waypoint x="1170" y="142" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_11_PaymentFailed_di" bpmnElement="Flow_11_PaymentFailed" bioc:stroke="#831311" color:border-color="#831311">
+        <di:waypoint x="1230" y="462" />
+        <di:waypoint x="1230" y="380" />
+        <di:waypoint x="1490" y="380" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1239" y="422" width="15" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_17_di" bpmnElement="Flow_17">
+        <di:waypoint x="1540" y="340" />
+        <di:waypoint x="1540" y="120" />
+        <di:waypoint x="1188" y="120" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_15_Success_di" bpmnElement="Flow_15_Success" bioc:stroke="#205022" color:border-color="#205022">
+        <di:waypoint x="1255" y="487" />
+        <di:waypoint x="1350" y="487" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1283" y="469" width="18" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_16_di" bpmnElement="Flow_16">
+        <di:waypoint x="1450" y="487" />
+        <di:waypoint x="1512" y="487" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>
